@@ -152,6 +152,7 @@ $('file').onchange = e => {
 /* ---------- 색 감지 ---------- */
 let col = load('col', [219, 103, 252]), TOL = load('tol', 25), MINPX = load('minpx', 1), mode = 'region';
 let stream, loop, drag = null, dragNow = null, mp = null, colHits = 0, colCool = 0;
+let missCnt = 0, lastSeen = null;
 let tpls = [], potNext = 0, missSince = 0, lastPot = 0, potOff = { x: 0, y: 0 };
 let preg = load('preg', { x: .5, y: 0, w: .5, h: .5 });   // 물약 검사 영역 (기본: 우측 상단 1/4)
 let reg = load('reg', { x: 0, y: 0, w: 1, h: 1 });
@@ -378,7 +379,7 @@ function scan() {
       if (++colHits >= 2 && Date.now() > colCool) { notify('지정한 색 감지 (' + n + 'px)'); colCool = Date.now() + pref.rep * 1000 }
     } else { colHits = 0; colCool = 0 }
   }
-  if (tpls.length && $('potchk').checked && Date.now() - lastPot >= tset.every * 1000) {
+  if (tpls.length && $('potchk').checked && Date.now() - lastPot >= (missCnt > 0 && missCnt < 4 ? 1500 : tset.every * 1000)) {
     lastPot = Date.now();
     const vw = vid.videoWidth, vh = vid.videoHeight;
     const rx = Math.floor(preg.x * vw), ry = Math.floor(preg.y * vh);
@@ -394,13 +395,28 @@ function scan() {
     }
     const ft = tpls.find(t => t.pos); if (ft) tpls.forEach(t => { if (!t.pos) t.sc = ft.sc });   // UI 배율은 모두 같으니 공유
     $('potst').textContent = ft ? '물약 인식 ✔ ' + tpls.filter(t => t.pos).map(t => `${t.name} 일치도 ${(t.sco * 100).toFixed(0)}%`).join(', ') + ` · 아이콘 배율 ${Math.round(ft.sc * 100)}%` : '물약 인식 ✘ 안 보임' + (missSince ? ` (${Math.round((now - missSince) / 1000)}초째)` : '');
-    if (any) { missSince = 0; potNext = 0 }   // 4개 중 하나라도 보이면 정상 (알림 다시 준비)
-    else {
+    if (any) { missSince = 0; potNext = 0; missCnt = 0; const f = tpls.find(t => t.pos); lastSeen = { t: now, name: f.name, s: f.sco } }   // 하나라도 보이면 정상
+    else {   // 못 찾으면 1.5초 간격으로 다시 확인 → 연속 4번 못 찾을 때만 알림 (순간적인 화면 깜빡임 무시)
       if (!missSince) missSince = now;
-      if (now - missSince >= tset.miss * 1000 && now >= potNext) { potNext = Infinity; notify(`물약 사라짐 (${tset.miss}초 이상 안 보임)`, 'p') }
+      missCnt++;
+      if (missCnt >= 4 && now >= potNext) { potNext = Infinity; potAlert(L, rw, rh, now) }
     }
   }
   drawPreview(); drawMag();
+}
+
+/* 알림이 울린 순간: 왜 못 찾았는지 단서(가장 비슷한 점수, 마지막으로 보인 때)와 그때 화면(검사 영역)을 기록에 남김 */
+function potAlert(L, W, H, now) {
+  let near = '없음'; const old = tset.ncc;
+  try { outer: for (const thr of [.8, .7, .6, .5]) { tset.ncc = thr; for (const t of tpls) { const v = variant(t, t.sc); v.pos = null; const r = findTpl(L, W, H, v); if (r) { near = `${t.name} ${(r.s * 100).toFixed(0)}%`; break outer } } } } catch {} finally { tset.ncc = old }
+  const ls = lastSeen ? `${Math.round((now - lastSeen.t) / 1000)}초 전 ${lastSeen.name} ${(lastSeen.s * 100).toFixed(0)}%` : '없음';
+  notify(`물약 사라짐 (연속 ${missCnt}회 못 찾음 · 가장 비슷한 것 ${near} · 마지막으로 보인 때 ${ls})`, 'p');
+  try {
+    const im = new Image(); im.src = fc.toDataURL('image/png'); im.title = '알림이 울린 순간의 검사 영역';
+    im.style.cssText = 'display:block;width:420px;max-width:100%;margin-top:4px;border:1px solid #888';
+    document.querySelector('#log li').appendChild(im);
+    document.querySelectorAll('#log li img').forEach((x, i) => { if (i >= 3) x.remove() });
+  } catch {}
 }
 
 /* ---------- 돋보기 ---------- */
