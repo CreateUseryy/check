@@ -8,6 +8,8 @@
 :root{--bg:#f4f6f4;--fg:#1c2420;--card:#fff;--bd:#d9e0db;--acc:#1f7a55;--warn:#c0392b;--mut:#6b7a70}
 @media(prefers-color-scheme:dark){:root{--bg:#141815;--fg:#e8eeea;--card:#1e2420;--bd:#323b35;--mut:#93a39a}}
 *{box-sizing:border-box}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center}#lockf{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:20px;text-align:center}#lockf input{padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+body.locked main{display:none}body:not(.locked) #lock{display:none}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Malgun Gothic",sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}
@@ -30,19 +32,20 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
 #mt{font:12px ui-monospace,monospace;margin-top:4px;white-space:nowrap}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="lock"><form id="lockf"><h2>비밀번호</h2><input id="lockpw" type="password" autocomplete="current-password" placeholder="비밀번호" autofocus> <button type="submit">확인</button><div id="lockerr" class="hint"></div></form></div>
 <main>
 <section class="card">
   <h2>알림음</h2>
   <div class="row">
-    색 감지 소리 <select id="sndD"></select> 물약 소리 <select id="sndP"></select> 거짓말탐지 소리 <select id="sndL"></select>
+    색 감지 소리 <select id="sndD"></select> 물약 소리 <select id="sndP"></select> 체크 소리 <select id="sndL"></select>
     볼륨 <input id="vol" type="range" min="0" max="100"> <input id="volv" type="number" min="0" max="100" step="5" style="width:70px"><span class="spin"><button id="vUp" class="ghost" type="button">▲</button><button id="vDn" class="ghost" type="button">▼</button></span> %
     감지 중 반복 간격 <input id="rep" type="number" min="3" value="20"> 초
   </div>
   <div class="row">
     <button id="testD" class="ghost">색 소리 듣기</button>
     <button id="testP" class="ghost">물약 소리 듣기</button>
-    <button id="testL" class="ghost">거짓말탐지 소리 듣기</button>
+    <button id="testL" class="ghost">체크 소리 듣기</button>
     <button id="notif" class="ghost">알림 허용</button>
     <label class="hint">내 소리 파일(1.5MB 이하) <input id="file" type="file" accept="audio/*"></label>
   </div>
@@ -55,7 +58,7 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
     <button id="mAll" class="ghost">전체 화면</button>
     <label><input id="colchk" type="checkbox" checked> 색 알림</label>
     <label><input id="potchk" type="checkbox" checked> 물약 알림</label>
-    <label><input id="lchk" type="checkbox" checked> 거짓말 탐지 알림</label>
+    <label><input id="lchk" type="checkbox" checked> 체크</label>
   </div>
   <div class="row">
     <button id="mRegion" class="ghost on">영역 지정</button>
@@ -63,8 +66,8 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
     <button id="mPot" class="ghost">물약 영역 지정</button>
     <button id="pDef" class="ghost">물약 영역: 우측 상단</button>
     <button id="mAdd" class="ghost">내 아이콘 추가</button>
-    <button id="mLie" class="ghost">거짓말탐지 영역 지정</button>
-    <button id="lDef" class="ghost">거짓말탐지 영역: 우측 하단의 오른쪽</button>
+    <button id="mLie" class="ghost">체크 영역 지정</button>
+    <button id="lDef" class="ghost">체크 영역: 우측 하단의 오른쪽</button>
         색 <input id="cpick" type="color">
     R <input id="cr" type="number" min="0" max="255"> G <input id="cg" type="number" min="0" max="255"> B <input id="cb" type="number" min="0" max="255">
     허용오차 <input id="tol" type="number" min="0" max="255">
@@ -78,9 +81,10 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
   </div>
   <div class="hint" id="potst"></div>
   <div class="hint" id="lst"></div>
+  <div class="hint" id="gst"></div>
   <div class="row" id="mine"></div>
   <canvas id="cv" width="480" height="270"></canvas>
-  <p class="hint">영역 지정 모드: 드래그하면 감지 영역(노란 박스)이 정해져요. 색 선택 모드: 클릭한 지점의 색이 감지 색이 됩니다(Shift+클릭은 어느 모드에서나 색 선택).  물약 알림: 재획비·소재비 이미지 4개(아이콘 전체, 숫자 부분 제외) 중 하나라도 보이면 정상이고, 하나도 5초 이상 안 보이면 알려줘요(5초마다 검사, 사라진 뒤 알림은 1회만). 물약 검사는 기본으로 화면 우측 상단(1/4)만 보고, ‘물약 영역 지정’ 후 드래그하면 바꿀 수 있어요(청록색 점선 박스). 다른 컴퓨터라서 아이콘 크기가 달라도 70~150% 배율을 자동으로 찾아요. 그래도 안 잡히면 ‘내 아이콘 추가’를 누르고 화면에 보이는 물약 아이콘의 숫자 없는 부분을 드래그해서 등록하세요(내가 등록한 아이콘은 이 브라우저에 저장돼요). 거짓말 탐지 알림: “초 후 거짓말 탐지 미니게임이 시작됩니다” 안내문(이미지 2종)이 화면 우측 하단의 오른쪽(주황색 점선 박스)에 보이면 1회 알려줘요. 사라진 뒤 8초가 지나야 다시 알려요.</p>
+  <p class="hint">영역 지정 모드: 드래그하면 감지 영역(노란 박스)이 정해져요. 색 선택 모드: 클릭한 지점의 색이 감지 색이 됩니다(Shift+클릭은 어느 모드에서나 색 선택).  물약 알림: 재획비·소재비 이미지 4개(아이콘 전체, 숫자 부분 제외) 중 하나라도 보이면 정상이고, 하나도 5초 이상 안 보이면 알려줘요(5초마다 검사, 사라진 뒤 알림은 1회만). 물약 검사는 기본으로 화면 우측 상단(1/4)만 보고, ‘물약 영역 지정’ 후 드래그하면 바꿀 수 있어요(청록색 점선 박스). 다른 컴퓨터라서 아이콘 크기가 달라도 70~150% 배율을 자동으로 찾아요. 그래도 안 잡히면 ‘내 아이콘 추가’를 누르고 화면에 보이는 물약 아이콘의 숫자 없는 부분을 드래그해서 등록하세요(내가 등록한 아이콘은 이 브라우저에 저장돼요). 체크: 예고 안내문(이미지 2종)이 화면 우측 하단의 오른쪽(주황색 점선 박스)에 보이면 1회 알려줘요. 사라진 뒤 8초가 지나야 다시 알려요. 또 화면 어디서든 반투명하게 뜨는 기울어진 안내문(글자색 금색)은 글자 조각이 모여 있는 곳을 찾아서 알려줘요(2초마다 검사, 같은 곳에서 3번 연속 보이면 알림).</p>
 </section>
 
 <section class="card"><h2>기록</h2><ul id="log"></ul></section>
@@ -90,6 +94,36 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
 
 <script>
 const $ = id => document.getElementById(id);
+/* ---------- 비밀번호 (처음 한 번만 입력, 이 브라우저에 기억) — 간단한 잠금이며 강한 보안은 아니에요 ---------- */
+const PW_HASH = 'b03ddf3ca2e714a6548e7495e2a03f5e824eaac9837cd7f159c67b90fb4b7342';
+function sha256(str) {
+  const K = [], H0 = [], rr = (v, a) => (v >>> a) | (v << (32 - a));
+  let pc = 0; const isP = {};
+  for (let c = 2; pc < 64; c++) if (!isP[c]) { for (let i = 0; i < 313; i += c) isP[i] = c; H0[pc] = (Math.pow(c, .5) * 4294967296) | 0; K[pc++] = (Math.pow(c, 1 / 3) * 4294967296) | 0 }
+  const b = unescape(encodeURIComponent(str)) + '', words = [], len = b.length;
+  for (let i = 0; i < len; i++) words[i >> 2] |= b.charCodeAt(i) << ((3 - i) % 4) * 8;
+  words[((len + 64 >> 9) << 4) + 15] = (len - 1) * 8;
+  let h = H0.slice(0, 8);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16), o = h.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+      const t1 = h[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & h[5]) ^ (~e & h[6])) + K[i] + (w[i] = i < 16 ? w[i] | 0 : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      h = [(t1 + ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2])))) | 0].concat(h); h[4] = (h[4] + t1) | 0; h.length = 8;
+    }
+    for (let i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+(function () {
+  const open = () => document.body.classList.remove('locked');
+  try { if (localStorage.getItem('ok') === PW_HASH) return open() } catch {}
+  document.getElementById('lockf').onsubmit = e => {
+    e.preventDefault();
+    if (sha256(document.getElementById('lockpw').value) === PW_HASH) { try { localStorage.setItem('ok', PW_HASH) } catch {} open() }
+    else { document.getElementById('lockerr').textContent = '비밀번호가 맞지 않아요'; document.getElementById('lockpw').select() }
+  };
+})();
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -298,7 +332,7 @@ const chk = Object.assign({ col: true, pot: true }, load('chk', {}));
 $('colchk').checked = chk.col; $('potchk').checked = chk.pot;
 $('colchk').onchange = () => { chk.col = $('colchk').checked; save('chk', chk) };
 $('lchk').checked = chk.lie !== false;
-$('lchk').onchange = () => { chk.lie = $('lchk').checked; save('chk', chk); lastLie = 0; lieHits = 0; ltpls.forEach(t => t.pos = null); drawPreview() };
+$('lchk').onchange = () => { chk.lie = $('lchk').checked; save('chk', chk); lastLie = 0; lieHits = 0; gHits = 0; gPos = null; $('gst').textContent = ''; ltpls.forEach(t => t.pos = null); drawPreview() };
 $('potchk').onchange = () => { chk.pot = $('potchk').checked; save('chk', chk); potNext = 0; missSince = 0; lastPot = 0; tpls.forEach(t => t.pos = null); drawPreview() };
 
 /* 영역 숫자 입력 (실제 화면 픽셀 기준) */
@@ -372,6 +406,7 @@ function drawPreview() {
   if ($('potchk').checked && !(drag && mode === 'pot')) { cx.strokeStyle = '#00e5ff'; cx.lineWidth = 2; cx.setLineDash([8, 5]); cx.strokeRect(preg.x * PW, preg.y * PH, preg.w * PW, preg.h * PH); cx.setLineDash([]) }
   if ($('lchk').checked && !(drag && mode === 'lie')) { cx.strokeStyle = '#ff9800'; cx.lineWidth = 2; cx.setLineDash([8, 5]); cx.strokeRect(lreg.x * PW, lreg.y * PH, lreg.w * PW, lreg.h * PH); cx.setLineDash([]) }
   cx.strokeStyle = '#39ff14'; cx.lineWidth = 2;
+  if (gPos) { cx.strokeStyle = '#ff9800'; cx.lineWidth = 3; cx.strokeRect(gPos.x / gPos.f / vid.videoWidth * PW, gPos.y / gPos.f / vid.videoHeight * PH, gPos.w / gPos.f / vid.videoWidth * PW, gPos.h / gPos.f / vid.videoHeight * PH) }
   ltpls.forEach(t => { if (t.pos) cx.strokeRect((t.pos.x + lOff.x) / vid.videoWidth * PW, (t.pos.y + lOff.y) / vid.videoHeight * PH, t.w / vid.videoWidth * PW, t.h / vid.videoHeight * PH) });
   tpls.forEach(t => { if (t.pos) cx.strokeRect((t.pos.x + potOff.x) / vid.videoWidth * PW, (t.pos.y + potOff.y) / vid.videoHeight * PH, t.w / vid.videoWidth * PW, t.h / vid.videoHeight * PH) });
 }
@@ -414,6 +449,7 @@ function scan() {
       if (missCnt >= 4 && now >= potNext) { potNext = Infinity; potAlert(L, rw, rh, now) }
     }
   }
+  if ($('lchk').checked && Date.now() - lastG >= 2000) { lastG = Date.now(); goldTick(lastG) }
   if (ltpls.length && $('lchk').checked && Date.now() - lastLie >= (lieHits > 0 ? 600 : 3000)) { lastLie = Date.now(); lieScan(lastLie) }
   drawPreview(); drawMag();
 }
@@ -498,14 +534,89 @@ function lieScan(now, src = vid, vw = vid.videoWidth, vh = vid.videoHeight) {
     if (!found) t.pos = null;
   }
   if (hit) ltpls.forEach(t => { t.sc = hit.sc; t.locked = true });   // 화면 배율은 같으니 둘 다 같은 배율 근처만 검사
-  $('lst').textContent = hit ? `거짓말 탐지 안내문 ✔ ${hit.name} 일치도 ${(hit.sco * 100).toFixed(0)}% · 배율 ${Math.round(hit.sc * 100)}%` : '';
+  $('lst').textContent = hit ? `체크 ✔ ${hit.name} 일치도 ${(hit.sco * 100).toFixed(0)}% · 배율 ${Math.round(hit.sc * 100)}%` : '';
   if (hit) {
     lieSeenAt = now; lieHits++;
     if (lieHits >= 2 && lieArmed) {   // 연속 2번 확인되면 알림 (1회)
       lieArmed = false;
-      notify(`거짓말 탐지 미니게임 안내문 감지 (${hit.name}, 일치도 ${(hit.sco * 100).toFixed(0)}%)`, 'l');
+      notify(`체크 감지 (${hit.name}, 일치도 ${(hit.sco * 100).toFixed(0)}%)`, 'l');
     }
   } else { lieHits = 0; if (!lieArmed && now - lieSeenAt >= 8000) lieArmed = true }
+}
+
+
+/* ---------- 체크(반투명·기울어진 안내문): 글자색 조각들이 모여 있는 곳을 찾기 ---------- */
+const GSIZES = [[90, 100], [110, 125], [135, 150], [165, 185], [200, 220]];   // 폭 683px로 줄인 화면 기준 글자 덩어리 크기
+const gc = document.createElement('canvas'), gctx = gc.getContext('2d', { willReadFrequently: true });
+let gHits = 0, gPos = null, gSeen = 0, gArmed = true, lastG = 0, gMs = 0;
+function goldDetect(d, W, H) {
+  const N = W * H, M = new Uint8Array(N), y0 = Math.floor(.12 * H), y1 = Math.floor(.82 * H);   // 맨 위(버프줄)·아래(상태창/채팅)는 제외
+  for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) {
+    const k = (y * W + x) * 4, r = d[k], g = d[k + 1], b = d[k + 2], mx = Math.max(r, g, b);
+    if (mx < 140) continue;
+    const df = mx - Math.min(r, g, b); if (df < .353 * mx) continue;
+    let h; if (mx === r) h = 60 * ((g - b) / df); else if (mx === g) h = 60 * (2 + (b - r) / df); else continue;
+    if (h < 0) h += 360;
+    if (h >= 32 && h <= 70) M[y * W + x] = 1;   // 금색~주황색
+  }
+  /* 굵은 덩어리(아이콘·폭죽 같은 것)는 걸러내기 위해 3x3 침식 */
+  const E = new Uint8Array(N);
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x; if (M[i] && M[i - 1] && M[i + 1] && M[i - W] && M[i + W] && M[i - W - 1] && M[i - W + 1] && M[i + W - 1] && M[i + W + 1]) E[i] = 1 }
+  /* 작은 조각(글자 한 덩어리) 세기: 연결된 픽셀 묶음의 중심에 점 하나 */
+  const C = new Uint8Array(N), seen = new Uint8Array(N), st = [];
+  for (let s = 0; s < N; s++) {
+    if (!M[s] || seen[s]) continue;
+    let area = 0, sx = 0, sy = 0, x0 = 1e9, x1 = -1, ya = 1e9, yb = -1; st.length = 0; st.push(s); seen[s] = 1;
+    while (st.length) {
+      const i = st.pop(), x = i % W, y = (i - x) / W; area++; sx += x; sy += y;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < ya) ya = y; if (y > yb) yb = y;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        const j = ny * W + nx; if (M[j] && !seen[j]) { seen[j] = 1; st.push(j) }
+      }
+    }
+    if (area >= 3 && area <= 120 && x1 - x0 <= 24 && yb - ya <= 24) C[Math.min(H - 1, Math.round(sy / area)) * W + Math.min(W - 1, Math.round(sx / area))] = 1;
+  }
+  const integ = A => { const I = new Int32Array((W + 1) * (H + 1)); for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { row += A[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row } } return I };
+  const IM = integ(M), IE = integ(E), IC = integ(C), W1 = W + 1;
+  const rect = (I, x0, y0, x1, y1) => I[y1 * W1 + x1] - I[y0 * W1 + x1] - I[y1 * W1 + x0] + I[y0 * W1 + x0];
+  let best = null; const G = 4, stride = 6;
+  for (const [w, h] of GSIZES) {
+    if (w >= W || h >= H) continue;
+    const cw = w / G, ch = h / G;
+    for (let y = 0; y < H - h; y += stride) for (let x = 0; x < W - w; x += stride) {
+      const tot = rect(IM, x, y, x + w, y + h), dens = tot / (w * h);
+      if (dens < .02 || dens > .16) continue;
+      if (rect(IE, x, y, x + w, y + h) / (w * h) > .004) continue;
+      const comps = rect(IC, x, y, x + w, y + h); if (comps < 14 || comps > 140) continue;
+      let occ = 0;
+      for (let gy = 0; gy < G; gy++) for (let gx = 0; gx < G; gx++) {
+        const a = Math.floor(x + gx * cw), b = Math.floor(y + gy * ch), c = Math.floor(x + (gx + 1) * cw), e = Math.floor(y + (gy + 1) * ch);
+        if (rect(IM, a, b, c, e) / Math.max(1, (c - a) * (e - b)) >= .02) occ++;
+      }
+      if (occ < 11 || dens < .035) continue;
+      const score = comps * occ / 16;
+      if (!best || score > best.score) best = { score, x, y, w, h, comps, occ, dens };
+    }
+  }
+  return best;
+}
+function goldScan() {
+  const vw = vid.videoWidth, vh = vid.videoHeight, f = Math.min(1, 683 / vw), W = Math.round(vw * f), H = Math.round(vh * f);
+  if (gc.width !== W || gc.height !== H) { gc.width = W; gc.height = H }
+  gctx.imageSmoothingQuality = 'high'; gctx.drawImage(vid, 0, 0, W, H);
+  const t0 = performance.now(), r = goldDetect(gctx.getImageData(0, 0, W, H).data, W, H); gMs = Math.round(performance.now() - t0);
+  return r ? Object.assign(r, { f }) : null;
+}
+const G_MIN = 22;
+function goldTick(now) {
+  const r = goldScan(), ok = r && r.score >= G_MIN;
+  if (ok) {
+    if (gPos && Math.abs(r.x - gPos.x) <= 40 && Math.abs(r.y - gPos.y) <= 40) gHits++; else gHits = 1;
+    gPos = { x: r.x, y: r.y, w: r.w, h: r.h, f: r.f }; gSeen = now;
+    if (gHits >= 3 && gArmed) { gArmed = false; notify(`체크 감지 (글자 조각 ${r.comps}개가 모여 있음)`, 'l') }
+  } else { gHits = 0; gPos = null; if (!gArmed && now - gSeen >= 8000) gArmed = true }
+  $('gst').textContent = ok ? `체크(기울어진 안내문) 후보 ✔ 점수 ${r.score.toFixed(0)} · ${gHits}/3회 연속 · 검사 ${gMs}ms` : '';
 }
 
 /* 알림이 울린 순간: 왜 못 찾았는지 단서(가장 비슷한 점수, 마지막으로 보인 때)와 그때 화면(검사 영역)을 기록에 남김 */
