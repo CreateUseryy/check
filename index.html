@@ -59,6 +59,7 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
     <label><input id="colchk" type="checkbox" checked> 색 알림</label>
     <label><input id="potchk" type="checkbox" checked> 물약 알림</label>
     <label><input id="lchk" type="checkbox" checked> 체크</label>
+    <label><input id="ychk" type="checkbox" checked> 정밀 확인(AI 모델)</label>
   </div>
   <div class="row">
     <button id="mRegion" class="ghost on">영역 지정</button>
@@ -82,9 +83,10 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
   <div class="hint" id="potst"></div>
   <div class="hint" id="lst"></div>
   <div class="hint" id="gst"></div>
+  <div class="hint" id="yst"></div>
   <div class="row" id="mine"></div>
   <canvas id="cv" width="480" height="270"></canvas>
-  <p class="hint">영역 지정 모드: 드래그하면 감지 영역(노란 박스)이 정해져요. 색 선택 모드: 클릭한 지점의 색이 감지 색이 됩니다(Shift+클릭은 어느 모드에서나 색 선택).  물약 알림: 재획비·소재비 이미지 4개(아이콘 전체, 숫자 부분 제외) 중 하나라도 보이면 정상이고, 하나도 5초 이상 안 보이면 알려줘요(5초마다 검사, 사라진 뒤 알림은 1회만). 물약 검사는 기본으로 화면 우측 상단(1/4)만 보고, ‘물약 영역 지정’ 후 드래그하면 바꿀 수 있어요(청록색 점선 박스). 다른 컴퓨터라서 아이콘 크기가 달라도 70~150% 배율을 자동으로 찾아요. 그래도 안 잡히면 ‘내 아이콘 추가’를 누르고 화면에 보이는 물약 아이콘의 숫자 없는 부분을 드래그해서 등록하세요(내가 등록한 아이콘은 이 브라우저에 저장돼요). 체크: 예고 안내문(이미지 2종)이 화면 우측 하단의 오른쪽(주황색 점선 박스)에 보이면 1회 알려줘요. 사라진 뒤 8초가 지나야 다시 알려요. 또 화면 어디서든 반투명하게 뜨는 기울어진 안내문(글자색 금색)은 글자 조각이 모여 있는 곳을 찾아서 알려줘요(2초마다 검사, 같은 곳에서 3번 연속 보이면 알림).</p>
+  <p class="hint">영역 지정 모드: 드래그하면 감지 영역(노란 박스)이 정해져요. 색 선택 모드: 클릭한 지점의 색이 감지 색이 됩니다(Shift+클릭은 어느 모드에서나 색 선택).  물약 알림: 재획비·소재비 이미지 4개(아이콘 전체, 숫자 부분 제외) 중 하나라도 보이면 정상이고, 하나도 5초 이상 안 보이면 알려줘요(5초마다 검사, 사라진 뒤 알림은 1회만). 물약 검사는 기본으로 화면 우측 상단(1/4)만 보고, ‘물약 영역 지정’ 후 드래그하면 바꿀 수 있어요(청록색 점선 박스). 다른 컴퓨터라서 아이콘 크기가 달라도 70~150% 배율을 자동으로 찾아요. 그래도 안 잡히면 ‘내 아이콘 추가’를 누르고 화면에 보이는 물약 아이콘의 숫자 없는 부분을 드래그해서 등록하세요(내가 등록한 아이콘은 이 브라우저에 저장돼요). 체크: 예고 안내문(이미지 2종)이 화면 우측 하단의 오른쪽(주황색 점선 박스)에 보이면 1회 알려줘요. 사라진 뒤 8초가 지나야 다시 알려요. 또 화면 어디서든 반투명하게 뜨는 기울어진 안내문(글자색 금색)은 글자 조각이 모여 있는 곳을 찾아서 알려줘요(2초마다 검사, 같은 곳에서 3번 연속 보이면 알림). ‘정밀 확인(AI 모델)’을 켜면 공개 모델(jaeyoon492/lie-detect-yolo)로 안내문인지 한 번 더 확인해요(처음 한 번 약 100MB를 받고, 컴퓨터가 느리면 확인 간격이 자동으로 늘어나요).</p>
 </section>
 
 <section class="card"><h2>기록</h2><ul id="log"></ul></section>
@@ -332,6 +334,8 @@ const chk = Object.assign({ col: true, pot: true }, load('chk', {}));
 $('colchk').checked = chk.col; $('potchk').checked = chk.pot;
 $('colchk').onchange = () => { chk.col = $('colchk').checked; save('chk', chk) };
 $('lchk').checked = chk.lie !== false;
+$('ychk').checked = chk.yolo !== false;
+$('ychk').onchange = () => { chk.yolo = $('ychk').checked; save('chk', chk); yPrev = false; if (!$('ychk').checked && yw) { yw.terminate(); yw = null; yReady = false; yBusy = false } yoloStatus() };
 $('lchk').onchange = () => { chk.lie = $('lchk').checked; save('chk', chk); lastLie = 0; lieHits = 0; gHits = 0; gPos = null; $('gst').textContent = ''; ltpls.forEach(t => t.pos = null); drawPreview() };
 $('potchk').onchange = () => { chk.pot = $('potchk').checked; save('chk', chk); potNext = 0; missSince = 0; lastPot = 0; tpls.forEach(t => t.pos = null); drawPreview() };
 
@@ -406,6 +410,7 @@ function drawPreview() {
   if ($('potchk').checked && !(drag && mode === 'pot')) { cx.strokeStyle = '#00e5ff'; cx.lineWidth = 2; cx.setLineDash([8, 5]); cx.strokeRect(preg.x * PW, preg.y * PH, preg.w * PW, preg.h * PH); cx.setLineDash([]) }
   if ($('lchk').checked && !(drag && mode === 'lie')) { cx.strokeStyle = '#ff9800'; cx.lineWidth = 2; cx.setLineDash([8, 5]); cx.strokeRect(lreg.x * PW, lreg.y * PH, lreg.w * PW, lreg.h * PH); cx.setLineDash([]) }
   cx.strokeStyle = '#39ff14'; cx.lineWidth = 2;
+  if (yDet && Date.now() - yDet.at < 30000) { cx.strokeStyle = '#ff1744'; cx.lineWidth = 3; cx.strokeRect(yDet.x / vid.videoWidth * PW, yDet.y / vid.videoHeight * PH, yDet.w / vid.videoWidth * PW, yDet.h / vid.videoHeight * PH) }
   if (gPos) { cx.strokeStyle = '#ff9800'; cx.lineWidth = 3; cx.strokeRect(gPos.x / gPos.f / vid.videoWidth * PW, gPos.y / gPos.f / vid.videoHeight * PH, gPos.w / gPos.f / vid.videoWidth * PW, gPos.h / gPos.f / vid.videoHeight * PH) }
   ltpls.forEach(t => { if (t.pos) cx.strokeRect((t.pos.x + lOff.x) / vid.videoWidth * PW, (t.pos.y + lOff.y) / vid.videoHeight * PH, t.w / vid.videoWidth * PW, t.h / vid.videoHeight * PH) });
   tpls.forEach(t => { if (t.pos) cx.strokeRect((t.pos.x + potOff.x) / vid.videoWidth * PW, (t.pos.y + potOff.y) / vid.videoHeight * PH, t.w / vid.videoWidth * PW, t.h / vid.videoHeight * PH) });
@@ -450,6 +455,7 @@ function scan() {
     }
   }
   if ($('lchk').checked && Date.now() - lastG >= 2000) { lastG = Date.now(); goldTick(lastG) }
+  yoloTick(Date.now());
   if (ltpls.length && $('lchk').checked && Date.now() - lastLie >= (lieHits > 0 ? 600 : 3000)) { lastLie = Date.now(); lieScan(lastLie) }
   drawPreview(); drawMag();
 }
@@ -614,9 +620,131 @@ function goldTick(now) {
   if (ok) {
     if (gPos && Math.abs(r.x - gPos.x) <= 40 && Math.abs(r.y - gPos.y) <= 40) gHits++; else gHits = 1;
     gPos = { x: r.x, y: r.y, w: r.w, h: r.h, f: r.f }; gSeen = now;
-    if (gHits >= 3 && gArmed) { gArmed = false; notify(`체크 감지 (글자 조각 ${r.comps}개가 모여 있음)`, 'l') }
-  } else { gHits = 0; gPos = null; if (!gArmed && now - gSeen >= 8000) gArmed = true }
+    if (gHits >= 3 && gArmed && !yoloActive()) fireB(`체크 감지 (글자 조각 ${r.comps}개가 모여 있음)`);   // AI 확인이 켜져 있으면 후보로만 쓰고 AI가 확정
+  } else { gHits = 0; gPos = null; if (!gArmed && now - gSeen >= (yoloActive() ? 45000 : 8000)) gArmed = true }
   $('gst').textContent = ok ? `체크(기울어진 안내문) 후보 ✔ 점수 ${r.score.toFixed(0)} · ${gHits}/3회 연속 · 검사 ${gMs}ms` : '';
+}
+
+
+/* ---------- 체크 정밀 확인: 공개된 YOLO 모델(jaeyoon492/lie-detect-yolo)을 워커에서 가끔 돌려 안내문을 확정 ----------
+   · 모델 파일은 작성자 저장소의 고정 주소에서 직접 받아요(처음 한 번, 약 100MB, 브라우저에 저장됨).
+   · 한 번 도는 시간을 재서, 컴퓨터 사용량이 대략 10% 안팎을 넘지 않도록 검사 간격을 스스로 늘려요. */
+const Y_MODEL = 'https://raw.githubusercontent.com/jaeyoon492/lie-detect-yolo/15dc166bf66b61c87516e61c568bfd4921f65d13/runs/detect/train8/weights/best.onnx';
+const Y_ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.16.3/dist/';
+const Y_SIZE = 103601145;
+function yNms(c, thr) {
+  c.sort((a, b) => b.s - a.s); const keep = [];
+  for (const a of c) {
+    let ok = true;
+    for (const k of keep) {
+      const x1 = Math.max(a.x, k.x), y1 = Math.max(a.y, k.y), x2 = Math.min(a.x + a.w, k.x + k.w), y2 = Math.min(a.y + a.h, k.y + k.h);
+      const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+      if (inter / (a.w * a.h + k.w * k.h - inter) > thr) { ok = false; break }
+    }
+    if (ok) keep.push(a);
+  }
+  return keep;
+}
+function yDecode(o, conf) {   // o: [1,10,8400] = 상자 4개(cx,cy,w,h) + 클래스 6개 점수
+  const N = 8400, c = [];
+  for (let i = 0; i < N; i++) {
+    let b = 0, s = 0;
+    for (let k = 0; k < 6; k++) { const v = o[(4 + k) * N + i]; if (v > s) { s = v; b = k } }
+    if (s >= conf) { const w = o[2 * N + i], h = o[3 * N + i]; c.push({ c: b, s, x: o[i] - w / 2, y: o[N + i] - h / 2, w, h }) }
+  }
+  return yNms(c, .5);
+}
+function yPre(rgba) {   // 640x640 RGBA -> CHW float32 (0~1)
+  const P = 640 * 640, f = new Float32Array(3 * P);
+  for (let i = 0; i < P; i++) { f[i] = rgba[i * 4] / 255; f[P + i] = rgba[i * 4 + 1] / 255; f[2 * P + i] = rgba[i * 4 + 2] / 255 }
+  return f;
+}
+function yoloWorkerMain() {
+  let sess = null, inName = 'images';
+  const post = o => self.postMessage(o);
+  async function load(d) {
+    try {
+      importScripts(d.ort + 'ort.min.js');
+      ort.env.wasm.wasmPaths = d.ort; ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true;
+      let buf = null;
+      try { const cache = await caches.open('lie-yolo-v1'); const hit = await cache.match(d.model); if (hit) buf = new Uint8Array(await hit.arrayBuffer()) } catch (e) {}
+      if (buf && buf.length !== d.size) buf = null;
+      if (!buf) {
+        const resp = await fetch(d.model); if (!resp.ok) throw new Error('모델 다운로드 실패 (' + resp.status + ')');
+        const total = +resp.headers.get('content-length') || d.size, rd = resp.body.getReader(), parts = []; let got = 0;
+        for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; post({ t: 'prog', p: Math.min(1, got / total) }) }
+        if (got !== d.size) throw new Error('모델 파일 크기가 달라요 (' + got + ')');
+        buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length }
+        try { const cache = await caches.open('lie-yolo-v1'); await cache.put(d.model, new Response(buf)) } catch (e) {}
+      }
+      post({ t: 'prog', p: 1 });
+      sess = await ort.InferenceSession.create(buf, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+      inName = sess.inputNames[0];
+      post({ t: 'ready' });
+    } catch (e) { post({ t: 'err', m: String((e && e.message) || e) }) }
+  }
+  async function run(d) {
+    try {
+      const f = yPre(new Uint8ClampedArray(d.buf)), t0 = performance.now();
+      const out = await sess.run({ [inName]: new ort.Tensor('float32', f, [1, 3, 640, 640]) });
+      const o = out[sess.outputNames[0]].data;
+      post({ t: 'res', id: d.id, ms: performance.now() - t0, dets: yDecode(o, .25) });
+    } catch (e) { post({ t: 'err', run: true, m: String((e && e.message) || e) }) }
+  }
+  self.onmessage = e => { if (e.data.t === 'init') load(e.data); else if (e.data.t === 'run') run(e.data) };
+}
+const YW_SRC = [yNms, yDecode, yPre].map(f => f.toString()).join('\n') + '\n(' + yoloWorkerMain.toString() + ')();';
+let yw = null, yReady = false, yBusy = false, yFail = '', yMs = 0, yLast = 0, yPrev = false, yDet = null, yProg = 0, yGeo = null, yRuns = 0, yErrs = 0;
+const yc = document.createElement('canvas'), yctx = yc.getContext('2d', { willReadFrequently: true }); yc.width = yc.height = 640;
+const yoloActive = () => $('ychk').checked && yReady && !yFail;
+const yEvery = () => yMs > 10000 ? Infinity : Math.min(120000, Math.max(20000, yMs * 8));   // 한 번 도는 시간의 8배 이상 쉬기 → 사용량 약 12% 이하
+function fireB(msg) { gArmed = false; notify(msg, 'l') }
+function yoloStatus() {
+  const el = $('yst'); if (!el) return;
+  if (!$('ychk').checked) { el.textContent = ''; return }
+  if (yFail) { el.textContent = 'AI 확인 사용 불가: ' + yFail + ' (금색 글자 감지만 써요)'; return }
+  if (!yw) { el.textContent = ''; return }
+  if (!yReady) { el.textContent = `AI 모델 준비 중 ${Math.round(yProg * 100)}% (처음 한 번만 받아요, 약 100MB)`; return }
+  const ev = yEvery(), recent = yDet && Date.now() - yDet.at < 30000 ? ` · 최근 감지 ${Math.round(yDet.s * 100)}%` : '';
+  el.textContent = `AI 확인 대기 중 · ` + (yMs ? `한 번에 ${(yMs / 1000).toFixed(1)}초` : '첫 확인 전') + (ev === Infinity ? ' · 느린 컴퓨터라 후보가 보일 때만 확인' : ` · ${Math.round(ev / 1000)}초마다`) + recent;
+}
+function yoloEnsure() {
+  if (yw || yFail) return;
+  try {
+    yw = new Worker(URL.createObjectURL(new Blob([YW_SRC], { type: 'text/javascript' })));
+    yw.onmessage = yoloMsg; yw.onerror = e => { yFail = '워커를 시작하지 못했어요'; yoloStatus() };
+    yw.postMessage({ t: 'init', ort: Y_ORT, model: Y_MODEL, size: Y_SIZE });
+  } catch (e) { yFail = String((e && e.message) || e) }
+  yoloStatus();
+}
+function yoloMsg(e) {
+  const m = e.data;
+  if (m.t === 'prog') yProg = m.p;
+  else if (m.t === 'ready') yReady = true;
+  else if (m.t === 'err') { if (m.run) { yBusy = false; if (++yErrs >= 3) yFail = m.m } else yFail = m.m }
+  else if (m.t === 'res') { yBusy = false; yErrs = 0; yMs = yMs ? yMs * .5 + m.ms * .5 : m.ms * .6; yoloJudge(m.dets, Date.now()) }
+  yoloStatus();
+}
+function yoloJudge(dets, now) {
+  const g = yGeo, ds = dets.filter(d => d.s >= .5).sort((a, b) => b.s - a.s), best = ds[0];
+  if (best) { yDet = { x: (best.x - g.left) / g.r, y: (best.y - g.top) / g.r, w: best.w / g.r, h: best.h / g.r, at: now, s: best.s, c: best.c }; gSeen = now }
+  const strong = best && best.s >= .70, weak = best && best.s >= .55;
+  const agree = weak && (gPos || yPrev);   // 중간 확신도는 금색 글자 후보가 같이 보이거나 직전에도 보였을 때만 인정
+  yPrev = !!weak;
+  if ((strong || agree) && gArmed) fireB(`체크 감지 (AI 확인 ${Math.round(best.s * 100)}%)`);
+}
+function yoloRun(now) {
+  const vw = vid.videoWidth, vh = vid.videoHeight, r = Math.min(640 / vw, 640 / vh), nw = Math.round(vw * r), nh = Math.round(vh * r), left = Math.floor((640 - nw) / 2), top = Math.floor((640 - nh) / 2);
+  yctx.fillStyle = 'rgb(114,114,114)'; yctx.fillRect(0, 0, 640, 640); yctx.imageSmoothingQuality = 'high'; yctx.drawImage(vid, 0, 0, vw, vh, left, top, nw, nh);
+  const img = yctx.getImageData(0, 0, 640, 640); yGeo = { r, left, top }; yBusy = true; yLast = now;
+  yw.postMessage({ t: 'run', id: ++yRuns, buf: img.data.buffer }, [img.data.buffer]);
+}
+function yoloTick(now) {
+  if (!$('lchk').checked || !$('ychk').checked || yFail) return;
+  if (!yw) { yoloEnsure(); return }
+  if (!yReady || yBusy) return;
+  const cand = gPos && now - yLast >= (yMs > 10000 ? 30000 : 6000);   // 금색 글자 후보가 보이면 바로 확인
+  if (cand || now - yLast >= yEvery()) yoloRun(now);
 }
 
 /* 알림이 울린 순간: 왜 못 찾았는지 단서(가장 비슷한 점수, 마지막으로 보인 때)와 그때 화면(검사 영역)을 기록에 남김 */
