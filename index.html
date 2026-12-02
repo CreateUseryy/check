@@ -8,6 +8,8 @@
 :root{--bg:#f4f6f4;--fg:#1c2420;--card:#fff;--bd:#d9e0db;--acc:#1f7a55;--warn:#c0392b;--mut:#6b7a70}
 @media(prefers-color-scheme:dark){:root{--bg:#141815;--fg:#e8eeea;--card:#1e2420;--bd:#323b35;--mut:#93a39a}}
 *{box-sizing:border-box}
+#lock{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center}#lockf{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:20px;text-align:center}#lockf input{padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--fg)}
+body.locked main{display:none}body:not(.locked) #lock{display:none}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,"Malgun Gothic",sans-serif}
 main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
 h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 10px}
@@ -30,7 +32,8 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
 #mt{font:12px ui-monospace,monospace;margin-top:4px;white-space:nowrap}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="lock"><form id="lockf"><h2>비밀번호</h2><input id="lockpw" type="password" autocomplete="current-password" placeholder="비밀번호" autofocus> <button type="submit">확인</button><div id="lockerr" class="hint"></div>
 <main>
 <section class="card">
   <h2>알림음</h2>
@@ -82,6 +85,36 @@ input[type=color]{width:44px;height:30px;padding:0;border:1px solid var(--bd);bo
 
 <script>
 const $ = id => document.getElementById(id);
+/* ---------- 비밀번호 (처음 한 번만 입력, 이 브라우저에 기억) — 간단한 잠금이며 강한 보안은 아니에요 ---------- */
+const PW_HASH = 'b03ddf3ca2e714a6548e7495e2a03f5e824eaac9837cd7f159c67b90fb4b7342';
+function sha256(str) {
+  const K = [], H0 = [], rr = (v, a) => (v >>> a) | (v << (32 - a));
+  let pc = 0; const isP = {};
+  for (let c = 2; pc < 64; c++) if (!isP[c]) { for (let i = 0; i < 313; i += c) isP[i] = c; H0[pc] = (Math.pow(c, .5) * 4294967296) | 0; K[pc++] = (Math.pow(c, 1 / 3) * 4294967296) | 0 }
+  const b = unescape(encodeURIComponent(str)) + '', words = [], len = b.length;
+  for (let i = 0; i < len; i++) words[i >> 2] |= b.charCodeAt(i) << ((3 - i) % 4) * 8;
+  words[((len + 64 >> 9) << 4) + 15] = (len - 1) * 8;
+  let h = H0.slice(0, 8);
+  for (let j = 0; j < words.length;) {
+    const w = words.slice(j, j += 16), o = h.slice(0);
+    for (let i = 0; i < 64; i++) {
+      const w15 = w[i - 15], w2 = w[i - 2], a = h[0], e = h[4];
+      const t1 = h[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & h[5]) ^ (~e & h[6])) + K[i] + (w[i] = i < 16 ? w[i] | 0 : (w[i - 16] + (rr(w15, 7) ^ rr(w15, 18) ^ (w15 >>> 3)) + w[i - 7] + (rr(w2, 17) ^ rr(w2, 19) ^ (w2 >>> 10))) | 0);
+      h = [(t1 + ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & h[1]) ^ (a & h[2]) ^ (h[1] & h[2])))) | 0].concat(h); h[4] = (h[4] + t1) | 0; h.length = 8;
+    }
+    for (let i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+  }
+  return h.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+(function () {
+  const open = () => document.body.classList.remove('locked');
+  try { if (localStorage.getItem('ok') === PW_HASH) return open() } catch {}
+  document.getElementById('lockf').onsubmit = e => {
+    e.preventDefault();
+    if (sha256(document.getElementById('lockpw').value) === PW_HASH) { try { localStorage.setItem('ok', PW_HASH) } catch {} open() }
+    else { document.getElementById('lockerr').textContent = '비밀번호가 맞지 않아요'; document.getElementById('lockpw').select() }
+  };
+})();
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 const cl = (v, a, b) => Math.min(b, Math.max(a, v));
